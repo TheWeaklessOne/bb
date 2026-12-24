@@ -462,10 +462,18 @@ describe("connect settings section", () => {
     vi.useFakeTimers();
     await act(async () => fireEvent.click(addMobileDevice));
     expect(slot.getByText("AAAA-1111")).toBeTruthy();
+    fireEvent.click(slot.getByRole("button", { name: /^Enlarge QR code/ }));
     await act(async () => vi.advanceTimersByTimeAsync(1_000));
+    expect(slot.getAllByRole("img", { name: /^QR code/ })).toHaveLength(2);
     expect(slot.queryByText("Code expired")).toBeNull();
     await act(async () => vi.advanceTimersByTimeAsync(1_000));
     expect(slot.getByText("Code expired")).toBeTruthy();
+    expect(slot.getAllByRole("img", { name: /^QR code/ })).toHaveLength(1);
+    expect(
+      slot
+        .getByRole("button", { name: /^Enlarge QR code/ })
+        .hasAttribute("disabled"),
+    ).toBe(true);
     expect(
       slot.queryByRole("button", { name: "Copy pairing code" }),
     ).toBeNull();
@@ -991,10 +999,15 @@ describe("connect setup guide section", () => {
       input: { code: "PAIR-CODE" },
     });
     expect(slot.getByText("PAIR-CODE")).toBeTruthy();
+    fireEvent.click(slot.getByRole("button", { name: /^Enlarge QR code/ }));
+    await waitFor(() =>
+      expect(slot.getAllByRole("img", { name: /^QR code/ })).toHaveLength(2),
+    );
 
     consumed = true;
     await act(async () => vi.advanceTimersByTimeAsync(3_000));
     expect(slot.getByText("Phone paired")).toBeTruthy();
+    expect(slot.queryByRole("img", { name: /^QR code/ })).toBeNull();
     expect(slot.queryByText("PAIR-CODE")).toBeNull();
     expect(slot.queryByText("Install the bb app on your phone:")).toBeNull();
     expect(slot.queryByText("Open the bb app and scan this code:")).toBeNull();

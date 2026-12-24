@@ -9,6 +9,7 @@ import {
 } from "react";
 import {
   experimental_copyToClipboard,
+  experimental_ImageLightbox as ImageLightbox,
   UrlLink as UrlLink,
   useBbNavigate,
   useRealtime,
@@ -313,19 +314,14 @@ function StatusDot({ tone }: { tone: "ok" | "warn" | "muted" }) {
   );
 }
 
-function QrCodeImage({
-  value,
-  alt,
-  className,
-}: {
-  value: string;
-  alt: string;
-  className?: string;
-}) {
+function useQrCodeDataUrl(
+  value: string,
+  { margin, width }: { margin: number; width: number },
+): string | null {
   const [dataUrl, setDataUrl] = useState<string | null>(null);
   useEffect(() => {
     let cancelled = false;
-    QRCode.toDataURL(value, { margin: 1, width: 320 }).then(
+    QRCode.toDataURL(value, { margin, width }).then(
       (url) => {
         if (!cancelled) setDataUrl(url);
       },
@@ -336,7 +332,20 @@ function QrCodeImage({
     return () => {
       cancelled = true;
     };
-  }, [value]);
+  }, [margin, value, width]);
+  return dataUrl;
+}
+
+function QrCodeImage({
+  value,
+  alt,
+  className,
+}: {
+  value: string;
+  alt: string;
+  className?: string;
+}) {
+  const dataUrl = useQrCodeDataUrl(value, { margin: 1, width: 320 });
   if (dataUrl === null) return null;
   return (
     <img
@@ -347,6 +356,68 @@ function QrCodeImage({
         className,
       )}
     />
+  );
+}
+
+const QR_QUIET_ZONE_MODULES = 4;
+
+function QrCodeLightbox({
+  value,
+  alt,
+  onClose,
+}: {
+  value: string;
+  alt: string;
+  onClose: () => void;
+}) {
+  const dataUrl = useQrCodeDataUrl(value, {
+    margin: QR_QUIET_ZONE_MODULES,
+    width: 640,
+  });
+  return (
+    <ImageLightbox
+      isOpen
+      imageSrc={dataUrl}
+      imageAlt={alt}
+      title={alt}
+      onClose={onClose}
+    />
+  );
+}
+
+function EnlargeableQrCode({
+  value,
+  alt,
+  disabled = false,
+  className,
+}: {
+  value: string;
+  alt: string;
+  disabled?: boolean;
+  className?: string;
+}) {
+  const [enlarged, setEnlarged] = useState(false);
+  if (disabled && enlarged) setEnlarged(false);
+  return (
+    <>
+      <button
+        type="button"
+        aria-label={`Enlarge ${alt}`}
+        title={disabled ? undefined : "Click to enlarge"}
+        disabled={disabled}
+        className="block shrink-0 cursor-zoom-in rounded-md focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-default"
+        onClick={() => setEnlarged(true)}
+      >
+        <QrCodeImage value={value} alt={alt} className={className} />
+      </button>
+      {enlarged ? (
+        <QrCodeLightbox
+          value={value}
+          alt={alt}
+          onClose={() => setEnlarged(false)}
+        />
+      ) : null}
+    </>
   );
 }
 
@@ -660,9 +731,10 @@ function MobilePairingCard({
             expired && "opacity-40 saturate-0",
           )}
         >
-          <QrCodeImage
+          <EnlargeableQrCode
             value={qrText}
             alt="QR code to pair the bb mobile app"
+            disabled={expired}
             className="size-40"
           />
         </div>
@@ -1856,10 +1928,9 @@ function AppInstallQr({ platform }: { platform: MobilePlatform }) {
   if (install === undefined) return null;
   return (
     <div className="flex items-center gap-3">
-      <QrCodeImage
+      <EnlargeableQrCode
         value={install.url}
         alt={`QR code to install bb on ${install.label}`}
-        className="shrink-0"
       />
       <div className="flex flex-col items-start gap-2">
         <p>Scan with your phone's camera.</p>
@@ -1993,10 +2064,10 @@ function PairingCode({
   }
   return (
     <div className="flex flex-wrap items-center justify-center gap-3">
-      <QrCodeImage
+      <EnlargeableQrCode
         value={encodeMobilePairingPayload(pairing.payload)}
         alt="QR code to pair the bb mobile app"
-        className="size-40 shrink-0"
+        className="size-40"
       />
       <CodeDisplay
         className="flex-auto"
